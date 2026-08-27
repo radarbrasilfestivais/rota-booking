@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Rota — Diretório Internacional de Agências de Booking</title>
+<meta name="description" content="Diretório com mais de 2.200 agências de booking pelo mundo, com gêneros, contatos e países de atuação.">
+<meta name="theme-color" content="#0d2436">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<div id="gate" class="gate">
+  <div class="gate-card">
+    <div class="gate-stamp">ROTA</div>
+    <h1 class="gate-title">Acesso ao diretório</h1>
+    <p class="gate-sub">Digite a chave de acesso enviada na sua compra.</p>
+    <form id="gateForm" autocomplete="off">
+      <input id="gateInput" type="text" inputmode="text" placeholder="Chave de acesso" autocomplete="off" spellcheck="false">
+      <button type="submit">Entrar</button>
+    </form>
+    <p id="gateError" class="gate-error" hidden>Chave inválida. Confira o e-mail da sua compra.</p>
+    <p class="gate-foot">Ainda não comprou? <a href="#" id="gateBuyLink">Garantir acesso</a></p>
+  </div>
+</div>
+
+<div id="appRoot" class="app" hidden>
+
+  <header class="topbar">
+    <div class="topbar-brand">
+      <span class="stamp">ROTA</span>
+      <span class="brand-sub">Diretório de Booking Internacional</span>
+    </div>
+    <button id="installBtn" class="install-btn" hidden>Instalar app</button>
+  </header>
+
+  <div class="searchbar">
+    <div class="search-row">
+      <div class="search-input-wrap">
+        <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <input id="searchInput" type="text" placeholder="Buscar por nome, gênero, país, cidade..." autocomplete="off">
+        <button id="clearSearch" class="clear-btn" hidden aria-label="Limpar busca">×</button>
+      </div>
+      <button id="filterToggle" class="filter-toggle">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="4" y1="6" x2="20" y2="6"/><line x1="8" y1="12" x2="16" y2="12"/><line x1="11" y1="18" x2="13" y2="18"/></svg>
+        <span>Filtros</span>
+        <span id="filterCount" class="filter-count" hidden>0</span>
+      </button>
+    </div>
+
+    <div id="filterPanel" class="filter-panel" hidden>
+      <div class="filter-group">
+        <div class="filter-group-head">
+          <h3>Gênero / Tipo de artista</h3>
+          <button class="filter-clear-link" data-clear="genre">limpar</button>
+        </div>
+        <div id="genreChips" class="chip-row"></div>
+      </div>
+      <div class="filter-group">
+        <div class="filter-group-head">
+          <h3>País / Região de booking</h3>
+          <button class="filter-clear-link" data-clear="country">limpar</button>
+        </div>
+        <div id="countryChips" class="chip-row"></div>
+      </div>
+      <div class="filter-group">
+        <div class="filter-group-head">
+          <h3>Tem contato direto</h3>
+        </div>
+        <div class="chip-row">
+          <button class="chip" data-contact="email">Email</button>
+          <button class="chip" data-contact="phone">Telefone</button>
+          <button class="chip" data-contact="site">Site</button>
+          <button class="chip" data-contact="social">Redes sociais</button>
+        </div>
+      </div>
+      <div class="filter-actions">
+        <button id="clearAllFilters" class="btn-ghost">Limpar tudo</button>
+        <button id="applyFilters" class="btn-solid">Ver resultados</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="results-meta">
+    <span id="resultsCount">Carregando diretório...</span>
+    <div class="sort-wrap">
+      <label for="sortSelect">Ordenar</label>
+      <select id="sortSelect">
+        <option value="name">Nome (A–Z)</option>
+        <option value="contact">Mais dados de contato</option>
+      </select>
+    </div>
+  </div>
+
+  <main id="results" class="results" aria-live="polite"></main>
+
+  <div id="emptyState" class="empty-state" hidden>
+    <div class="empty-stamp">∅</div>
+    <p>Nenhuma agência encontrada com esses filtros.</p>
+    <button id="emptyReset" class="btn-ghost">Limpar busca e filtros</button>
+  </div>
+
+  <div id="sentinel" class="sentinel"></div>
+</div>
+
+<div id="detailOverlay" class="detail-overlay" hidden>
+  <div class="detail-card" id="detailCard"></div>
+</div>
+
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
