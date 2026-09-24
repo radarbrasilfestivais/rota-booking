@@ -2,61 +2,19 @@
   "use strict";
 
   /* =====================================================
-     CONFIG — chave(s) de licença aceitas.
-     Isso NÃO é uma proteção real (é tudo client-side e
-     visível pra quem inspecionar o código-fonte). Serve
-     apenas para impedir acesso casual por quem não comprou.
-     Para proteção de verdade, valide a chave num backend.
+     CONFIG — acesso validado pelo Firebase Authentication
+     (email + senha), não mais por uma lista de chaves fixas
+     no código. Cada comprador tem seu próprio login, criado
+     automaticamente pela automação Herospark/Hotmart → Make
+     → Firebase. Se um comprador pedir reembolso, basta
+     desativar o login dele no painel do Firebase
+     (Authentication) — o resto dos compradores continua
+     funcionando normalmente.
   ===================================================== */
-  const VALID_KEYS = [
-    "MINHACHAVE2026"
-  ];
-  const BUY_LINK = "https://pay.herospark.com/booking-listagem-internacional-booking-agents-235011";
-  const STORAGE_KEY = "rota_access_v1";
 
-  /* ===================== Gate ===================== */
-  const gate = document.getElementById("gate");
-  const appRoot = document.getElementById("appRoot");
-  const gateForm = document.getElementById("gateForm");
-  const gateInput = document.getElementById("gateInput");
-  const gateError = document.getElementById("gateError");
-  const gateBuyLink = document.getElementById("gateBuyLink");
-  gateBuyLink.href = BUY_LINK;
-
-  function normalizeKey(k) {
-    return (k || "").trim().toUpperCase();
-  }
-
-  function checkAccess() {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved && VALID_KEYS.includes(saved)) {
-      grantAccess();
-      return;
-    }
-  }
-
-  function grantAccess() {
-    gate.hidden = true;
-    appRoot.hidden = false;
-    initApp();
-  }
-
-  gateForm.addEventListener("submit", function (e) {
-    e.preventDefault();
-    const key = normalizeKey(gateInput.value);
-    if (VALID_KEYS.includes(key)) {
-      localStorage.setItem(STORAGE_KEY, key);
-      grantAccess();
-    } else {
-      gateError.hidden = false;
-      gateInput.focus();
-      gateInput.select();
-    }
-  });
-
-  checkAccess();
-
-  /* ===================== App state ===================== */
+  /* ===================== App state =====================
+     Declarado ANTES de qualquer função que possa lê-lo, para
+     nunca correr risco de "Cannot access before initialization". */
   let ALL = [];
   let FILTERS = { genres: [], countries: [] };
   let filtered = [];
@@ -70,6 +28,241 @@
     contact: new Set(), // 'email' | 'phone' | 'site' | 'social'
     sort: "name",
   };
+
+  /*
+   * Rede de segurança de verdade — sem "adivinhar" com timeout curto.
+   * Espera até 25 segundos (tempo de sobra mesmo em conexão ruim) E,
+   * ao mesmo tempo, escuta se o <script src="data.js"> deu erro de
+   * verdade (arquivo não encontrado, rede caiu, etc.) — nesse caso
+   * mostra o aviso na hora, sem esperar o tempo todo à toa.
+   *
+   * Declarado ANTES do bloco de Gate/login, porque grantAccess()
+   * chama safeInitApp() imediatamente — se essa função (ou o estado
+   * DATA_SCRIPT_FAILED que ela usa) fosse declarada mais abaixo no
+   * arquivo, cairíamos no mesmo bug de ordem já visto antes:
+   * "Cannot access 'X' before initialization".
+   */
+  let DATA_SCRIPT_FAILED = false;
+  (function watchDataScript() {
+    const scripts = document.getElementsByTagName("script");
+    for (let i = 0; i < scripts.length; i++) {
+      if (scripts[i].src && scripts[i].src.indexOf("data.js") !== -1) {
+        scripts[i].addEventListener("error", function () {
+          DATA_SCRIPT_FAILED = true;
+        });
+        break;
+      }
+    }
+  })();
+
+  function safeInitApp(attempt) {
+    attempt = attempt || 0;
+    try {
+      if (DATA_SCRIPT_FAILED) {
+        throw new Error("[erro de rede ao carregar data.js]");
+      }
+      if (!window.__AGENCY_DATA__ || !window.__AGENCY_DATA__.length) {
+        // 170 tentativas x 150ms ≈ 25 segundos de margem real antes de
+        // desistir — de sobra mesmo em conexões lentas.
+        if (attempt < 170) {
+          setTimeout(function () { safeInitApp(attempt + 1); }, 150);
+          return;
+        }
+        throw new Error("[data.js não carregou a tempo, 25s]");
+      }
+      initApp();
+    } catch (err) {
+      showLoadError(err && err.message);
+    }
+  }
+
+  function showLoadError(reason) {
+    const results = document.getElementById("results");
+    const meta = document.getElementById("resultsCount");
+    if (meta) meta.textContent = "Não foi possível carregar o diretório";
+    if (results) {
+      results.innerHTML = "";
+      const box = document.createElement("div");
+      box.style.textAlign = "center";
+      box.style.padding = "60px 20px";
+      box.style.color = "var(--text-soft)";
+      const msg = document.createElement("p");
+      msg.style.marginBottom = "18px";
+      msg.textContent = "Houve um problema ao carregar os dados do diretório.";
+      const detail = document.createElement("p");
+      detail.style.marginBottom = "18px";
+      detail.style.fontSize = "12px";
+      detail.style.opacity = "0.6";
+      detail.style.fontFamily = "var(--font-mono)";
+      detail.textContent = reason || "";
+      const btn = document.createElement("button");
+      btn.className = "btn-solid";
+      btn.textContent = "Recarregar";
+      btn.addEventListener("click", function () {
+        window.location.reload();
+      });
+      box.appendChild(msg);
+      if (reason) box.appendChild(detail);
+      box.appendChild(btn);
+      results.appendChild(box);
+    }
+  }
+
+  /* ===================== Gate (login Firebase) ===================== */
+  const gate = document.getElementById("gate");
+  const appRoot = document.getElementById("appRoot");
+  const gateForm = document.getElementById("gateForm");
+  const gateEmail = document.getElementById("gateEmail");
+  const gatePassword = document.getElementById("gatePassword");
+  const gateError = document.getElementById("gateError");
+
+  const welcomeScreen = document.getElementById("welcomeScreen");
+  const infoOverlay = document.getElementById("infoOverlay");
+  const infoCard = document.getElementById("infoCard");
+
+  const auth = firebase.auth();
+
+  /*
+   * onAuthStateChanged é o "vigia" do Firebase: roda automaticamente
+   * sempre que a página carrega, informando se já existe uma sessão
+   * válida guardada no navegador (login persistente) ou não. Também
+   * detecta se o login foi desativado (ex: reembolso) e desconecta
+   * o usuário automaticamente na próxima vez que abrir o app.
+   */
+  auth.onAuthStateChanged(function (user) {
+    if (user) {
+      grantAccess();
+    } else {
+      gate.hidden = false;
+      welcomeScreen.hidden = true;
+      appRoot.hidden = true;
+    }
+  });
+
+  function grantAccess() {
+    gate.hidden = true;
+    // Pré-carrega os dados em segundo plano (para já estarem prontos
+    // quando o usuário clicar em "Acessar diretório"), mas mostra
+    // primeiro a tela de boas-vindas — não cai direto no listado.
+    safeInitApp();
+    showWelcomeScreen();
+  }
+
+  gateForm.addEventListener("submit", function (e) {
+    e.preventDefault();
+    gateError.hidden = true;
+    const email = (gateEmail.value || "").trim();
+    const password = gatePassword.value || "";
+    if (!email || !password) return;
+
+    const submitBtn = gateForm.querySelector("button[type=submit]");
+    submitBtn.disabled = true;
+    const originalLabel = submitBtn.textContent;
+    submitBtn.textContent = "Verificando...";
+
+    auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL)
+      .then(function () {
+        return auth.signInWithEmailAndPassword(email, password);
+      })
+      .then(function () {
+        // onAuthStateChanged cuida de chamar grantAccess() automaticamente.
+      })
+      .catch(function (err) {
+        gateError.textContent = gateErrorMessage(err);
+        gateError.hidden = false;
+        gatePassword.focus();
+        gatePassword.select();
+      })
+      .finally(function () {
+        submitBtn.disabled = false;
+        submitBtn.textContent = originalLabel;
+      });
+  });
+
+  function gateErrorMessage(err) {
+    const code = err && err.code;
+    if (code === "auth/user-disabled") {
+      return "Este acesso foi desativado. Se acha que é um engano, fale com a gente.";
+    }
+    if (code === "auth/invalid-email") {
+      return "Esse email não parece válido.";
+    }
+    if (code === "auth/too-many-requests") {
+      return "Muitas tentativas. Espere alguns minutos e tente de novo.";
+    }
+    // auth/user-not-found, auth/wrong-password e variantes se agrupam
+    // numa mensagem genérica de propósito: não confirmamos se o email
+    // existe ou não, por segurança.
+    return "Não foi possível confirmar seus dados. Confira o e-mail da sua compra.";
+  }
+
+  /* ===================== Welcome screen ===================== */
+
+  function showWelcomeScreen() {
+    welcomeScreen.hidden = false;
+    appRoot.hidden = true;
+  }
+
+  function enterDirectory() {
+    welcomeScreen.hidden = true;
+    appRoot.hidden = false;
+  }
+
+  document.getElementById("btnAccederDirectorio").addEventListener("click", enterDirectory);
+  document.getElementById("helpBtn").addEventListener("click", showWelcomeScreen);
+
+  document.getElementById("btnComoFunciona").addEventListener("click", function () {
+    showInfoOverlay(
+      "Como funciona o GIG Booking",
+      '<p>O GIG Booking é um diretório com mais de 2.200 agências de booking internacionais, prontas para ajudar você a levar sua música para outros países.</p>' +
+      '<h3>Buscar e filtrar</h3>' +
+      '<p>Use a barra de busca para encontrar agências por nome, gênero musical, país ou cidade. Com o botão <strong>Filtros</strong> você pode refinar por gênero, país de booking ou que tipo de contato direto a agência tem (email, telefone, site ou redes sociais).</p>' +
+      '<h3>Ver o detalhe de uma agência</h3>' +
+      '<p>Toque em qualquer card para ver todos os dados de contato disponíveis, os gêneros que a agência trabalha e sua localização.</p>' +
+      '<h3>Reportar uma agência desatualizada</h3>' +
+      '<p>Dentro do detalhe de cada agência há um botão para reportar se algum dado está desatualizado, se a agência não existe mais, ou se está duplicada. Seu reporte chega direto pra gente — assim mantemos o diretório vivo e confiável com a ajuda de toda a comunidade.</p>'
+    );
+  });
+
+  document.getElementById("btnSobreApp").addEventListener("click", function () {
+    showInfoOverlay(
+      "Sobre o GIG Booking",
+      '<p>O GIG Booking é seu diretório internacional de booking, pensado para músicos independentes que querem tocar fora do país sem precisar de empresário ou gravadora.</p>' +
+      '<p>Seu acesso inclui o diretório completo com mais de 2.200 agências de booking pelo mundo, com busca e filtros, tanto no computador quanto no celular.</p>' +
+      '<p>O diretório é atualizado com o tempo, e seu acesso já comprado continua válido para essas atualizações futuras.</p>' +
+      '<p>Qualquer dúvida, escreva para <a href="mailto:suporte@radarbrasilfestivais.com.br">suporte@radarbrasilfestivais.com.br</a>.</p>'
+    );
+  });
+
+  function showInfoOverlay(title, bodyHtml) {
+    infoCard.innerHTML = "";
+
+    const closeBtn = document.createElement("button");
+    closeBtn.className = "detail-close";
+    closeBtn.innerHTML = "&times;";
+    closeBtn.addEventListener("click", function () { infoOverlay.hidden = true; document.body.style.overflow = ""; });
+    infoCard.appendChild(closeBtn);
+
+    const heading = document.createElement("h2");
+    heading.className = "detail-name";
+    heading.textContent = title;
+    infoCard.appendChild(heading);
+
+    const body = document.createElement("div");
+    body.className = "info-body";
+    body.innerHTML = bodyHtml;
+    infoCard.appendChild(body);
+
+    infoOverlay.hidden = false;
+    document.body.style.overflow = "hidden";
+  }
+
+  infoOverlay.addEventListener("click", function (e) {
+    if (e.target.id === "infoOverlay") {
+      infoOverlay.hidden = true;
+      document.body.style.overflow = "";
+    }
+  });
 
   function normText(s) {
     return (s || "")
@@ -250,7 +443,7 @@
 
     const io = new IntersectionObserver(function (entries) {
       if (entries[0].isIntersecting) renderMore();
-    }, { rootMargin: "400px" });
+    });
     io.observe(document.getElementById("sentinel"));
   }
 
@@ -258,46 +451,49 @@
     state.genres.clear();
     state.countries.clear();
     state.contact.clear();
-    document.querySelectorAll(".chip.selected").forEach(function (c) { c.classList.remove("selected"); });
+    document.querySelectorAll(".chip").forEach(function (c) { c.classList.remove("selected"); });
     updateFilterCount();
   }
 
-  /* ===================== Filtering / rendering ===================== */
+  /* ===================== Filtering & sorting ===================== */
   function applyFilters() {
     filtered = ALL.filter(function (rec) {
       if (state.query && rec._search.indexOf(state.query) === -1) return false;
 
-      if (state.genres.size > 0) {
-        const upperGenres = rec.genres.toUpperCase();
-        let hit = false;
-        state.genres.forEach(function (g) { if (upperGenres.indexOf(g) !== -1) hit = true; });
-        if (!hit) return false;
+      if (state.genres.size) {
+        const recGenres = normText(rec.genres);
+        let hasGenre = false;
+        for (const g of state.genres) {
+          if (recGenres.indexOf(normText(g)) !== -1) { hasGenre = true; break; }
+        }
+        if (!hasGenre) return false;
       }
 
-      if (state.countries.size > 0) {
-        let hit = false;
-        state.countries.forEach(function (c) { if (rec.countries.indexOf(c) !== -1) hit = true; });
-        if (!hit) return false;
+      if (state.countries.size) {
+        const recCountries = normText(rec.countries);
+        let hasCountry = false;
+        for (const c of state.countries) {
+          if (recCountries.indexOf(normText(c)) !== -1) { hasCountry = true; break; }
+        }
+        if (!hasCountry) return false;
       }
 
-      if (state.contact.size > 0) {
-        let ok = true;
-        state.contact.forEach(function (key) {
-          if (key === "email" && !rec.email) ok = false;
-          if (key === "phone" && !rec.phone) ok = false;
-          if (key === "site" && !rec.site) ok = false;
-          if (key === "social" && !rec.facebook && !rec.social) ok = false;
-        });
-        if (!ok) return false;
+      if (state.contact.size) {
+        for (const key of state.contact) {
+          if (key === "email" && !rec.email) return false;
+          if (key === "phone" && !rec.phone) return false;
+          if (key === "site" && !rec.site) return false;
+          if (key === "social" && !rec.facebook && !rec.social) return false;
+        }
       }
 
       return true;
     });
 
-    if (state.sort === "name") {
-      filtered.sort(function (a, b) { return a.name.localeCompare(b.name, "pt-BR"); });
-    } else if (state.sort === "contact") {
+    if (state.sort === "contact") {
       filtered.sort(function (a, b) { return contactScore(b) - contactScore(a); });
+    } else {
+      filtered.sort(function (a, b) { return a.name.localeCompare(b.name, "pt-BR"); });
     }
 
     renderedCount = 0;
@@ -470,8 +666,119 @@
     contacts.appendChild(rows);
     card.appendChild(contacts);
 
+    card.appendChild(reportSection(rec));
+
     overlay.hidden = false;
     document.body.style.overflow = "hidden";
+  }
+
+  /* ===================== Report (Web3Forms) =====================
+     Botão "Reportar esta agência" dentro do card de detalhe. Ao
+     clicar, mostra um mini-formulário (motivo + comentário opcional)
+     que envia os dados direto pro Web3Forms — sem servidor próprio,
+     igual ao login (Firebase) já faz. O Web3Forms encaminha por
+     email pra suporte@radarbrasilfestivais.com.br automaticamente.
+  ===================================================== */
+  const WEB3FORMS_ACCESS_KEY = "COLOQUE_SUA_CHAVE_AQUI";
+
+  function reportSection(rec) {
+    const wrap = document.createElement("div");
+    wrap.className = "detail-section report-section";
+
+    const reportBtn = document.createElement("button");
+    reportBtn.type = "button";
+    reportBtn.className = "report-trigger";
+    reportBtn.innerHTML = iconFlag() + "<span>Este contato está desatualizado? Reporte aqui</span>";
+
+    const formBox = document.createElement("div");
+    formBox.className = "report-form";
+    formBox.hidden = true;
+
+    const reasonSelect = document.createElement("select");
+    reasonSelect.className = "report-select";
+    [
+      ["desatualizado", "Dados desatualizados (telefone, email, etc.)"],
+      ["nao_existe", "A agência não existe mais"],
+      ["duplicado", "Está duplicada no diretório"],
+      ["outro", "Outro motivo"],
+    ].forEach(function (opt) {
+      const o = document.createElement("option");
+      o.value = opt[0];
+      o.textContent = opt[1];
+      reasonSelect.appendChild(o);
+    });
+
+    const commentBox = document.createElement("textarea");
+    commentBox.className = "report-comment";
+    commentBox.placeholder = "Comentário opcional — o que deveria ser corrigido?";
+    commentBox.rows = 3;
+
+    const sendBtn = document.createElement("button");
+    sendBtn.type = "button";
+    sendBtn.className = "report-send";
+    sendBtn.textContent = "Enviar reporte";
+
+    const statusMsg = document.createElement("div");
+    statusMsg.className = "report-status";
+    statusMsg.hidden = true;
+
+    sendBtn.addEventListener("click", function () {
+      sendBtn.disabled = true;
+      const originalLabel = sendBtn.textContent;
+      sendBtn.textContent = "Enviando...";
+      statusMsg.hidden = true;
+
+      const payload = {
+        access_key: WEB3FORMS_ACCESS_KEY,
+        subject: "Reporte de agência — " + rec.name,
+        agencia: rec.name,
+        motivo: reasonSelect.options[reasonSelect.selectedIndex].textContent,
+        comentario: commentBox.value.trim() || "(sem comentário)",
+        pais: rec.countries || rec.location || "(não especificado)",
+      };
+
+      fetch("https://api.web3forms.com/submit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify(payload),
+      })
+        .then(function (res) { return res.json(); })
+        .then(function (data) {
+          if (data && data.success) {
+            statusMsg.textContent = "Obrigado! Seu reporte foi enviado.";
+            statusMsg.className = "report-status ok";
+            commentBox.value = "";
+          } else {
+            throw new Error("resposta sem sucesso");
+          }
+        })
+        .catch(function () {
+          statusMsg.textContent = "Não foi possível enviar. Tente de novo em instantes.";
+          statusMsg.className = "report-status error";
+        })
+        .finally(function () {
+          statusMsg.hidden = false;
+          sendBtn.disabled = false;
+          sendBtn.textContent = originalLabel;
+        });
+    });
+
+    formBox.appendChild(reasonSelect);
+    formBox.appendChild(commentBox);
+    formBox.appendChild(sendBtn);
+    formBox.appendChild(statusMsg);
+
+    reportBtn.addEventListener("click", function () {
+      formBox.hidden = !formBox.hidden;
+    });
+
+    wrap.appendChild(reportBtn);
+    wrap.appendChild(formBox);
+    return wrap;
+  }
+
+  function iconFlag() {
+    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg>';
   }
 
   function sectionText(label, value) {

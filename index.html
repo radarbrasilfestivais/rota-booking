@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Rota — Diretório Internacional de Agências de Booking</title>
+<title>GIG Booking — Diretório Internacional de Agências de Booking</title>
 <meta name="description" content="Diretório com mais de 2.200 agências de booking pelo mundo, com gêneros, contatos e países de atuação.">
 <meta name="theme-color" content="#0d2436">
 <link rel="manifest" href="manifest.json">
@@ -18,26 +18,65 @@
 
 <div id="gate" class="gate">
   <div class="gate-card">
-    <div class="gate-stamp">ROTA</div>
+    <div class="gate-stamp">GIG BOOKING</div>
     <h1 class="gate-title">Acesso ao diretório</h1>
-    <p class="gate-sub">Digite a chave de acesso enviada na sua compra.</p>
+    <p class="gate-sub">Digite o email e a senha que você recebeu por e-mail após a compra.</p>
     <form id="gateForm" autocomplete="off">
-      <input id="gateInput" type="text" inputmode="text" placeholder="Chave de acesso" autocomplete="off" spellcheck="false">
+      <input id="gateEmail" type="email" inputmode="email" placeholder="Email" autocomplete="username" spellcheck="false">
+      <input id="gatePassword" type="password" placeholder="Senha" autocomplete="current-password">
       <button type="submit">Entrar</button>
     </form>
-    <p id="gateError" class="gate-error" hidden>Chave inválida. Confira o e-mail da sua compra.</p>
-    <p class="gate-foot">Ainda não comprou? <a href="#" id="gateBuyLink">Garantir acesso</a></p>
+    <p id="gateError" class="gate-error" hidden>Não foi possível confirmar seus dados. Confira o e-mail da sua compra.</p>
   </div>
+</div>
+
+<div id="welcomeScreen" class="welcome" hidden>
+  <div class="welcome-card">
+    <div class="gate-stamp welcome-stamp">GIG BOOKING</div>
+    <h1 class="welcome-title">Bem-vindo ao GIG Booking!</h1>
+    <p class="welcome-sub">Seu diretório com mais de 2.200 agências de booking em todo o mundo.</p>
+
+    <div class="welcome-buttons">
+      <button id="btnComoFunciona" class="welcome-btn">
+        <span class="welcome-btn-icon">❓</span>
+        <span class="welcome-btn-text">
+          <strong>Como funciona</strong>
+          <small>Aprenda a buscar, filtrar e reportar agências</small>
+        </span>
+      </button>
+      <button id="btnSobreApp" class="welcome-btn">
+        <span class="welcome-btn-icon">📱</span>
+        <span class="welcome-btn-text">
+          <strong>Sobre o app</strong>
+          <small>O que é o GIG Booking e o que inclui seu acesso</small>
+        </span>
+      </button>
+      <button id="btnAccederDirectorio" class="welcome-btn welcome-btn-primary">
+        <span class="welcome-btn-icon">🎸</span>
+        <span class="welcome-btn-text">
+          <strong>Acessar diretório</strong>
+          <small>Ir direto para a lista de agências</small>
+        </span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<div id="infoOverlay" class="detail-overlay" hidden>
+  <div class="detail-card" id="infoCard"></div>
 </div>
 
 <div id="appRoot" class="app" hidden>
 
   <header class="topbar">
     <div class="topbar-brand">
-      <span class="stamp">ROTA</span>
+      <span class="stamp">GIG BOOKING</span>
       <span class="brand-sub">Diretório de Booking Internacional</span>
     </div>
-    <button id="installBtn" class="install-btn" hidden>Instalar app</button>
+    <div class="topbar-actions">
+      <button id="helpBtn" class="help-btn" aria-label="Ajuda">?</button>
+      <button id="installBtn" class="install-btn" hidden>Instalar app</button>
+    </div>
   </header>
 
   <div class="searchbar">
@@ -113,6 +152,10 @@
   <div class="detail-card" id="detailCard"></div>
 </div>
 
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js"></script>
 <script src="data.js"></script>
 <script src="app.js"></script>
 </body>

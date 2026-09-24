@@ -1,6 +1,6 @@
 {
-  "name": "Rota — Diretório de Booking Internacional",
-  "short_name": "Rota",
+  "name": "GIG Booking — Diretório de Booking Internacional",
+  "short_name": "GIG Booking",
   "description": "Diretório com mais de 2.200 agências de booking internacionais, com gêneros, contatos e países de atuação.",
   "start_url": "./index.html",
   "scope": "./",

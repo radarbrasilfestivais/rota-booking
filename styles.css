@@ -108,7 +108,7 @@ button, input, select {
   gap: 12px;
 }
 
-#gateInput {
+#gateEmail, #gatePassword {
   background: var(--ink);
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
@@ -116,11 +116,11 @@ button, input, select {
   padding: 14px 16px;
   font-size: 15px;
   text-align: center;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.02em;
   outline: none;
   transition: border-color 0.15s;
 }
-#gateInput:focus { border-color: var(--gold); }
+#gateEmail:focus, #gatePassword:focus { border-color: var(--gold); }
 
 #gateForm button {
   background: var(--gold);
@@ -142,13 +142,114 @@ button, input, select {
   margin: 14px 0 0;
 }
 
-.gate-foot {
-  font-size: 13px;
-  color: var(--text-mute);
-  margin: 22px 0 0;
+/* ===== Welcome screen ===== */
+.welcome {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background:
+    radial-gradient(circle at 15% 20%, rgba(201,162,75,0.10), transparent 45%),
+    radial-gradient(circle at 85% 80%, rgba(177,85,47,0.10), transparent 50%),
+    var(--ink);
 }
-.gate-foot a { color: var(--gold); text-decoration: none; }
-.gate-foot a:hover { text-decoration: underline; }
+
+.welcome-card {
+  width: 100%;
+  max-width: 420px;
+  text-align: center;
+}
+
+.welcome-stamp {
+  display: inline-block;
+  margin-bottom: 20px;
+}
+
+.welcome-title {
+  font-family: var(--font-display);
+  font-size: 28px;
+  font-weight: 700;
+  color: var(--paper);
+  margin: 0 0 10px;
+}
+
+.welcome-sub {
+  font-size: 14px;
+  color: var(--text-soft);
+  margin: 0 0 32px;
+  line-height: 1.5;
+}
+
+.welcome-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.welcome-btn {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  background: var(--ink-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 16px 18px;
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.15s, transform 0.1s;
+}
+.welcome-btn:hover { border-color: var(--gold); }
+.welcome-btn:active { transform: scale(0.99); }
+
+.welcome-btn-icon {
+  font-size: 22px;
+  flex-shrink: 0;
+  width: 32px;
+  text-align: center;
+}
+
+.welcome-btn-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.welcome-btn-text strong {
+  font-family: var(--font-display);
+  font-size: 15.5px;
+  color: var(--paper);
+  font-weight: 600;
+}
+.welcome-btn-text small {
+  font-size: 12.5px;
+  color: var(--text-mute);
+}
+
+.welcome-btn-primary {
+  background: var(--gold);
+  border-color: var(--gold);
+}
+.welcome-btn-primary:hover { background: var(--gold-bright); border-color: var(--gold-bright); }
+.welcome-btn-primary .welcome-btn-text strong { color: var(--ink); }
+.welcome-btn-primary .welcome-btn-text small { color: rgba(13,36,54,0.65); }
+
+/* ===== Info overlay (Como funciona / Sobre o app) ===== */
+.info-body {
+  font-size: 14.5px;
+  line-height: 1.6;
+  color: var(--ink);
+}
+.info-body h3 {
+  font-family: var(--font-display);
+  font-size: 16px;
+  margin: 20px 0 8px;
+  color: var(--ink);
+}
+.info-body h3:first-child { margin-top: 0; }
+.info-body p { margin: 0 0 12px; }
+.info-body a { color: var(--rust); }
 
 /* ===== App shell ===== */
 .app {
@@ -209,6 +310,27 @@ button, input, select {
   transition: background 0.15s;
 }
 .install-btn:hover { background: rgba(201,162,75,0.12); }
+
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.help-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: transparent;
+  border: 1px solid var(--line);
+  color: var(--text-soft);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.15s, color 0.15s;
+  flex-shrink: 0;
+}
+.help-btn:hover { border-color: var(--gold); color: var(--gold); }
 
 /* ===== Search bar ===== */
 .searchbar {
@@ -678,6 +800,75 @@ button, input, select {
 }
 .contact-row:hover { background: rgba(13,36,54,0.1); }
 .contact-row svg { width: 16px; height: 16px; flex-shrink: 0; color: var(--rust); }
+
+/* ===== Report section (dentro do detail-card) ===== */
+.report-section {
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px dashed rgba(13,36,54,0.15);
+}
+
+.report-trigger {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  background: none;
+  border: 1px solid rgba(13,36,54,0.18);
+  border-radius: var(--radius-sm);
+  color: rgba(13,36,54,0.6);
+  font-size: 13px;
+  padding: 10px 14px;
+  cursor: pointer;
+  font-family: inherit;
+  transition: border-color 0.12s, color 0.12s;
+  text-align: left;
+}
+.report-trigger:hover { border-color: var(--rust); color: var(--rust); }
+.report-trigger svg { width: 15px; height: 15px; flex-shrink: 0; }
+
+.report-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 12px;
+  animation: slideDown 0.16s ease;
+}
+
+.report-select, .report-comment {
+  width: 100%;
+  background: rgba(13,36,54,0.04);
+  border: 1px solid rgba(13,36,54,0.14);
+  border-radius: var(--radius-sm);
+  color: var(--ink);
+  padding: 10px 12px;
+  font-size: 13.5px;
+  font-family: inherit;
+  outline: none;
+  resize: vertical;
+}
+.report-select:focus, .report-comment:focus { border-color: var(--rust); }
+
+.report-send {
+  background: var(--rust);
+  color: var(--paper);
+  border: none;
+  border-radius: var(--radius-sm);
+  padding: 10px 14px;
+  font-weight: 600;
+  font-size: 13.5px;
+  cursor: pointer;
+  font-family: inherit;
+}
+.report-send:hover { opacity: 0.9; }
+.report-send:disabled { opacity: 0.6; cursor: default; }
+
+.report-status {
+  font-size: 12.5px;
+  padding: 4px 2px;
+}
+.report-status.ok { color: #2f7d4f; }
+.report-status.error { color: var(--rust); }
 
 /* ===== Scrollbar (webkit) ===== */
 .chip-row::-webkit-scrollbar, .detail-card::-webkit-scrollbar {
